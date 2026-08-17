@@ -4,7 +4,7 @@ title: "Example Map"
 demo: true
 demo_file: example-items.json
 
-port: 8765
+port: 8767
 
 axes:
   x:
