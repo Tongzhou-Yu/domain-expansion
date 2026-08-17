@@ -1,0 +1,56 @@
+id: example
+title: "Example Map"
+
+demo: true
+demo_file: example-items.json
+
+port: 8765
+
+axes:
+  x:
+    label: "Axis X (low → high)"
+    field: de.x
+    range: [0, 10]
+  y:
+    label: "Axis Y (low → high)"
+    field: de.y
+    range: [0, 10]
+
+calibrator:
+  role: axis_calibrator
+  axis_field: axis
+  note_field: axis_note
+
+points:
+  note_field: de.note
+  marker_field: de.marker
+  is_study_field: de.is_study
+  study_label: "THIS STUDY"
+  gap_label_suffix: " (prior work)"
+
+skip_roles:
+  - measure_instrument
+
+markers:
+  gap_adjacent:
+    color: "#ED7D31"
+    size: 18
+  default:
+    color: "#4472C4"
+    size: 14
+  this_study:
+    color: crimson
+    size: 28
+    symbol: circle-open
+
+midlines: [5, 5]
+
+gap_zone:
+  rect: [5, 5, 10, 10]
+  fill: "rgba(220,50,50,0.05)"
+  label: "target quadrant — empty"
+  label_pos: [7.5, 9.3]
+
+caption: "Example only. Rename axes, papers, and Extra fields for your own review."
+
+readme: README.md

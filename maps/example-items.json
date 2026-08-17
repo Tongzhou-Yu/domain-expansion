@@ -1,0 +1,13 @@
+{
+  "points": [
+    {"key": "PAPERAAA", "label": "Paper A", "x": 2.0, "y": 7.2, "note": "Placeholder note for Paper A", "marker": "", "is_this_study": false},
+    {"key": "PAPERBBB", "label": "Paper B", "x": 2.8, "y": 2.4, "note": "Placeholder note for Paper B", "marker": "", "is_this_study": false},
+    {"key": "PAPERCCC", "label": "Paper C", "x": 6.6, "y": 2.3, "note": "Placeholder note for Paper C", "marker": "", "is_this_study": false},
+    {"key": "PAPERDDD", "label": "Paper D", "x": 7.1, "y": 2.0, "note": "Closest prior work (placeholder)", "marker": "gap_adjacent", "is_this_study": false},
+    {"key": "PAPEREEE", "label": "This Study", "x": 8.0, "y": 8.0, "note": "The empty cell (placeholder)", "marker": "", "is_this_study": true}
+  ],
+  "calibrators": [
+    {"label": "Author YYYY", "axis": "y", "axis_note": "defines Axis Y"}
+  ],
+  "skipped": []
+}

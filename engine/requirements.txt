@@ -1,0 +1,4 @@
+pyzotero
+plotly
+python-dotenv
+pyyaml

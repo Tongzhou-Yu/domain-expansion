@@ -1,0 +1,6 @@
+# copy to ~/Zotero/domain-expansion/config.yaml and edit paths
+
+engine_dir: "C:/path/to/domain-expansion/engine"
+python: "python"
+env_file: "C:/path/to/domain-expansion/.env"
+maps_dir: "C:/path/to/domain-expansion/maps"

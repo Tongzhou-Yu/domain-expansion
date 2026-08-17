@@ -1,0 +1,18 @@
+{
+  "addons": {
+    "domain-expansion@tongzhou-yu.github.io": {
+      "updates": [
+        {
+          "version": "1.0.1",
+          "update_link": "https://github.com/Tongzhou-Yu/domain-expansion/releases/download/v1.0.0/domain-expansion.xpi",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "6.999",
+              "strict_max_version": "10.99.99"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "manifest_version": 2,
+  "name": "Domain Expansion",
+  "version": "1.0.1",
+  "description": "Zotero 文献定位图：从 collection 生成交互式 positioning map，点击散点选中条目。",
+  "author": "Tongzhou Yu",
+  "homepage_url": "https://github.com/Tongzhou-Yu/domain-expansion",
+  "icons": {
+    "48": "icons/crosshair.png",
+    "96": "icons/crosshair.png"
+  },
+  "applications": {
+    "zotero": {
+      "id": "domain-expansion@tongzhou-yu.github.io",
+      "update_url": "https://raw.githubusercontent.com/Tongzhou-Yu/domain-expansion/main/update.json",
+      "strict_min_version": "6.999",
+      "strict_max_version": "10.99.99"
+    }
+  },
+  "browser_specific_settings": {
+    "zotero": {
+      "id": "domain-expansion@tongzhou-yu.github.io",
+      "update_url": "https://raw.githubusercontent.com/Tongzhou-Yu/domain-expansion/main/update.json",
+      "strict_min_version": "6.999",
+      "strict_max_version": "10.99.99"
+    }
+  }
+}

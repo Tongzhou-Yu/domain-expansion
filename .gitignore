@@ -1,0 +1,8 @@
+.env
+output/
+__pycache__/
+*.pyc
+.venv/
+maps/vr-agent-mediality.yaml
+examples/
+domain-expansion.xpi
