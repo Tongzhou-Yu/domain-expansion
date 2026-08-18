@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import re
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -58,8 +59,78 @@ def parse_extra(extra: str, prefix: str = "") -> dict:
     return d
 
 
+def item_year(data: dict) -> str:
+    m = re.search(r"(?:19|20)\d{2}", str(data.get("date") or ""))
+    return m.group(0) if m else ""
+
+
+def authors_short(data: dict) -> str:
+    creators = data.get("creators") or []
+    authors = [c for c in creators if c.get("creatorType", "author") == "author"]
+    if not authors:
+        authors = creators
+    names = []
+    for c in authors:
+        last = (c.get("lastName") or "").strip()
+        if not last:
+            full = (c.get("name") or "").strip()
+            last = full.split()[-1] if full else ""
+        if last:
+            names.append(last)
+    if not names:
+        return ""
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} & {names[1]}"
+    return f"{names[0]} et al."
+
+
+def item_title_short(data: dict) -> str:
+    t = (data.get("shortTitle") or "").strip()
+    if not t:
+        t = re.sub(r"\s+", " ", (data.get("title") or "").strip())
+        if ":" in t:
+            t = t.split(":", 1)[0].strip()
+    if len(t) > 48:
+        t = t[:48].rsplit(" ", 1)[0]
+    return t
+
+
+def item_venue(data: dict) -> str:
+    series = (data.get("series") or "").strip()
+    if series and len(series) <= 28:
+        return series
+    for k in ("journalAbbreviation", "publicationTitle", "conferenceName"):
+        v = (data.get(k) or "").strip()
+        if v:
+            return v if len(v) <= 42 else v[:42].rsplit(" ", 1)[0]
+    proc = (data.get("proceedingsTitle") or "").strip()
+    if proc:
+        return proc if len(proc) <= 42 else proc[:42].rsplit(" ", 1)[0]
+    return ""
+
+
 def item_label(data: dict) -> str:
-    return (data.get("shortTitle") or data.get("title", ""))[:40]
+    who = authors_short(data)
+    year = item_year(data)
+    if who and year:
+        return f"{who} {year}"
+    if who:
+        return who
+    return (data.get("shortTitle") or data.get("title") or "")[:40]
+
+
+def point_label(data: dict) -> str:
+    cite = item_label(data)
+    lines = [cite]
+    title = item_title_short(data)
+    if title and title.lower() not in cite.lower():
+        lines.append(title)
+    venue = item_venue(data)
+    if venue:
+        lines.append(f"<i>{venue}</i>")
+    return "<br>".join(lines)
 
 
 def resolve_collection(zot, cfg: dict) -> str:
@@ -127,7 +198,7 @@ def load_items(cfg: dict):
             continue
         points.append({
             "key": it["key"],
-            "label": item_label(data)[:28],
+            "label": point_label(data),
             "x": float(ex[xf]),
             "y": float(ex[yf]),
             "note": ex.get(note_f, ""),
@@ -149,6 +220,75 @@ def y_axis_title(cfg: dict, calibrators: list) -> str:
     return base
 
 
+_TEXT_POS = (
+    "top center", "bottom center", "middle left", "middle right",
+    "top left", "top right", "bottom left", "bottom right",
+)
+
+
+def _visible_lines(text: str) -> list[str]:
+    plain = re.sub(r"<[^>]+>", "", text)
+    return [ln for ln in plain.split("<br>") if ln]
+
+
+def _label_box(x: float, y: float, text: str, pos: str, xspan: float, yspan: float):
+    lines = _visible_lines(text) or [""]
+    w = min(3.8, max(0.7, 0.092 * max(len(ln) for ln in lines))) * (xspan / 10)
+    h = (0.34 * len(lines)) * (yspan / 10)
+    pad = 0.12 * (yspan / 10)
+    if "left" in pos:
+        x0, x1 = x - w - pad, x - pad
+    elif "right" in pos:
+        x0, x1 = x + pad, x + w + pad
+    else:
+        x0, x1 = x - w / 2, x + w / 2
+    if pos.startswith("top"):
+        y0, y1 = y + pad, y + h + pad
+    elif pos.startswith("bottom"):
+        y0, y1 = y - h - pad, y - pad
+    else:
+        y0, y1 = y - h / 2, y + h / 2
+    return (x0, y0, x1, y1)
+
+
+def _overlaps(a, b) -> bool:
+    return not (a[2] < b[0] or b[2] < a[0] or a[3] < b[1] or b[3] < a[1])
+
+
+def assign_textpositions(points: list, labels: list, xr: list, yr: list) -> list[str]:
+    xspan = max(xr[1] - xr[0], 1e-6)
+    yspan = max(yr[1] - yr[0], 1e-6)
+    markers = [
+        (p["x"] - 0.22, p["y"] - 0.22, p["x"] + 0.22, p["y"] + 0.22)
+        for p in points
+    ]
+    placed: list = []
+    out: list[str] = []
+    for i, p in enumerate(points):
+        others = markers[:i] + markers[i + 1 :]
+        best, best_score, best_box = _TEXT_POS[0], 10**9, None
+        for pos in _TEXT_POS:
+            box = _label_box(p["x"], p["y"], labels[i], pos, xspan, yspan)
+            score = 10 * sum(1 for b in placed + others if _overlaps(box, b))
+            if box[0] < xr[0] or box[2] > xr[1]:
+                score += 4
+            if box[1] < yr[0] or box[3] > yr[1]:
+                score += 4
+            if pos.startswith("top") and p["y"] > yr[1] - 0.9:
+                score += 3
+            if pos.startswith("bottom") and p["y"] < yr[0] + 0.9:
+                score += 3
+            if "left" in pos and p["x"] < xr[0] + 1.1:
+                score += 3
+            if "right" in pos and p["x"] > xr[1] - 1.1:
+                score += 3
+            if score < best_score:
+                best, best_score, best_box = pos, score, box
+        out.append(best)
+        placed.append(best_box)
+    return out
+
+
 def _scatter(points, **kwargs):
     notes = [
         p["note"] + "<br><i>click → select in Zotero</i>" if p.get("key") else p["note"]
@@ -161,6 +301,8 @@ def _scatter(points, **kwargs):
         mode="markers+text",
         hovertext=notes,
         hoverinfo="text",
+        textfont=dict(size=11),
+        cliponaxis=False,
     )
     opts.update(kwargs)
     return go.Scatter(**opts)
@@ -194,6 +336,22 @@ def build_figure(cfg: dict, points: list, calibrators: list):
         fig.add_hline(y=ml[1], line_dash="dot", line_color="#bbb")
         fig.add_vline(x=ml[0], line_dash="dot", line_color="#bbb")
 
+    def display_label(p):
+        if p["is_this_study"]:
+            return p["label"] or study_label
+        if p["marker"] == "gap_adjacent":
+            head, *rest = p["label"].split("<br>", 1)
+            extra = gap_suffix.strip()
+            head = f"{head} {extra}" if extra else head
+            return "<br>".join([head, *rest])
+        return p["label"]
+
+    labels = [display_label(p) for p in points]
+    positions = assign_textpositions(points, labels, xr, yr)
+    for p, lab, pos in zip(points, labels, positions):
+        p["_text"] = lab
+        p["_pos"] = pos
+
     this_study = [p for p in points if p["is_this_study"]]
     gap_adjacent = [p for p in points if p["marker"] == "gap_adjacent"]
     normal = [p for p in points if not p["is_this_study"] and p["marker"] != "gap_adjacent"]
@@ -204,21 +362,23 @@ def build_figure(cfg: dict, points: list, calibrators: list):
 
     if normal:
         fig.add_trace(_scatter(
-            normal, text=[p["label"] for p in normal], textposition="top center",
+            normal, text=[p["_text"] for p in normal],
+            textposition=[p["_pos"] for p in normal],
             marker=mstyle("default")))
 
     if gap_adjacent:
         fig.add_trace(_scatter(
             gap_adjacent,
-            text=[f"{p['label']}{gap_suffix}" for p in gap_adjacent],
+            text=[p["_text"] for p in gap_adjacent],
+            textposition=[p["_pos"] for p in gap_adjacent],
             marker=mstyle("gap_adjacent")))
 
     if this_study:
         ts = mk.get("this_study", {})
         fig.add_trace(_scatter(
             this_study,
-            text=[study_label for _ in this_study],
-            textposition="bottom center",
+            text=[p["_text"] for p in this_study],
+            textposition=[p["_pos"] for p in this_study],
             marker=dict(
                 size=ts.get("size", 28), color=ts.get("color", "crimson"),
                 symbol=ts.get("symbol", "circle-open"),
